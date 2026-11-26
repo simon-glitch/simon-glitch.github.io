@@ -54,7 +54,6 @@ I really hope Gemini understands. But AI is really fucking stupid, so it definit
 
 Sigh. I really need someone to save me from this blackhole. It's a blackhole made of many years of doubt. I'm 22 years old. I feel 22 years old too. But see, if anyone else were to get stuck in this blackhole, I don't think they would handle it any better. I think it is guaranteed to trap a person like this. And that means that this blackhole is not part of who I am. It's a darkness holding me down. I don't know when I got it, but perhaps it targets people like me when we're just children, hoping to make some of the most ambitious people in the world unable to do anything.
 
-The darkness can't defeat me, but I also can't escape it on my own.
-
+The darkness can't defeat me, but I also can't escape it on my own. In the far future, I hope to fully defeat the darkness, but in the mean time, I really need some help. Just a little.
 
 EOF

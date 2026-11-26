@@ -1,0 +1,75 @@
+if(1) {
+    const orbsUnlocked = App.game.dreamOrbController.orbs.filter((o) => !o.requirement || o.requirement.isCompleted());
+    const orbsEarned = 7200;
+    const orbAmounts = Object.fromEntries(orbsUnlocked.map(o => [o.color, 0]));
+    console.log(orbAmounts);
+    for (let i = 0; i < orbsEarned; i++) {
+        const orb = Rand.fromArray(orbsUnlocked);
+        GameHelper.incrementObservable(orb.amount);
+        orbAmounts[orb.color]++;
+    }
+    console.log(orbAmounts);
+}
+
+Macho brace mons:
+* Linking Cord:
+    * Geodude
+    * Alolan Geodude
+    * Shelmet -> Accelgor
+* Soothe Bell:
+    * Crowbat
+    * Blessing Blissey
+    * Spooky Togetic
+    * Type: Null -> Silvally (Normal)
+* Keystone:
+    * Every mega, since I will need like a million battle points!
+* Obvious:
+    * Kyurem (White)
+    * Kyurem (Black)
+    * Marshadow (Zenith)
+    * Solgaleo (Radiant Sun)
+    * Lunala (Full Moon)
+    * Necrozma (Dusk Mane)
+    * Necrozma (Dawn Wings)
+    * Ultra Necrozma
+    * Galarian Slowbro
+    * Calyrex
+    * Milcery (Cheesy)
+    * Every Alcremie
+    * Zarude (Dada)
+    * Ice Rider Calyrex
+    * Shadow Rider Calyrex
+* Ultra beasts:
+    * Nihilego
+    * Buzzwole
+    * Pheremosa
+    * Xurkitree
+    * Celesteela
+    * Kartana
+    * Guzzlord
+    * Stakata
+    * Blacephalon (not Bicephaledon)
+* Gems:
+    * Every non-Normal Silvally:
+        *  75000 Fighting
+        * 150000 Rock
+        *  45000 Dark
+        *  45000 Fairy
+        * 250000 Water
+        * 150000 Grass
+        * 150000 Fire
+        * 150000 Electric
+        *  75000 Ice
+        * 150000 Ground
+        * 150000 Bug
+        * 250000 Flying
+        * 150000 Poison
+        *  75000 Ghost
+        *  75000 Psychic
+        *  45000 Steel
+        *  45000 Dragon
+* Dungeons:
+    * Unova legendaries?
+        * There are often multiple bosses
+    * Necrozma
+    * Grotle
