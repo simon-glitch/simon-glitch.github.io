@@ -13,6 +13,7 @@ my_framer.clicking = false;
 my_framer.gym_clicking = false;
 my_framer.dungeon_clicking = false;
 my_framer.ready = true;
+my_framer.farming = 100;
 my_framer.on_frame = function(){
     if(my_framer.clicking){
         // for(let i = 0; i < my_framer.mul; i++){
@@ -33,10 +34,10 @@ my_framer.on_frame = function(){
 /** @param {KeyboardEvent} e */
 my_framer.keydown = function(e){
     // console.log(e);
-    if(e.key === "x" && !e.shiftKey){
+    if(e.key === "x"){
         my_framer.clicking = !my_framer.clicking;
     }
-    if(e.key === "X" && e.shiftKey){
+    if(e.key === "X"){
         my_framer.dungeon_clicking = !my_framer.dungeon_clicking;
     }
     if(e.key === "a"){
@@ -47,6 +48,9 @@ my_framer.keydown = function(e){
     }
     if(e.key === "b"){
         for(let i = 0; i < 100; i++) BattleFrontierBattle.defeatPokemon();
+    }
+    if(e.key === "v"){
+        App.game.farming.update(my_framer.farming);
     }
 }
 addEventListener("keydown", function(e){
@@ -64,4 +68,12 @@ my_framer.stop = function(){
 
 my_framer.start();
 
+App.game.multiplier.addBonus("clickAttack", ()=>100, "CHEATS");
+
+// App.game.underground.helpers.hired()[0]._workCycleTime[Object.getOwnPropertySymbols(App.game.underground.helpers.hired()[0]._workCycleTime)[0]].X = 0.1;
+// for(const m of App.game.farming.mutations) m._mutationChance = 1;
+// 1000x Wanderers!
+// App.game.farming.externalAuras[AuraType.Attract] = ko.pureComputed(() => 1000);
+// DungeonGuides.hired[Object.getOwnPropertySymbols(DungeonGuides.hired)[0]].interval = 50;
+// Object.defineProperty(SafariPokemon, "levelModifier", {get(){return 1}, set(){}});
 
