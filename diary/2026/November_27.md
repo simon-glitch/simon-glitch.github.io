@@ -121,9 +121,4 @@ Before Hoenn:
 * During Kimono girl quest: Ho-oh; (I don't think you can start this quest until you do the elite four)
 
 
-Enigma on my game:
-    West: Shuca
-    East: Payapa
-    North: Watmel
-    South: Spelon
 
