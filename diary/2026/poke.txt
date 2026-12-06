@@ -68,8 +68,14 @@ Macho brace mons:
         *  75000 Psychic
         *  45000 Steel
         *  45000 Dragon
+    * Furfou (I'm just not doing it. It is too much.)
 * Dungeons:
     * Unova legendaries?
         * There are often multiple bosses
     * Necrozma
     * Grotle
+    * Totem Vikavolt
+    * Totem Mimikyu?
+    * Totem Wishwashi?
+
+
