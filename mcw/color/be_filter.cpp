@@ -312,7 +312,7 @@ public:
         
         // this should only be run on valid colors;
         // uchar data = recipes->get(result);
-        uchar data = recipes->get(color);
+        uchar data = recipes->get(result);
         uchar dye_i = data & 0x0f;
         uint last = base_colors[dye_i];
         uint cr = (result & 0xff0000) >> 16;
@@ -668,7 +668,11 @@ void filter_one(uint a){
         if(!prev_added->get(b)) continue;
         Recipe r = Recipe();
         r.depth = 1;
-        if(!r.has_color_in_recipe(b, a)) continue;
+        if(!r.has_color_in_recipe(b, a)){
+            std::cout << "skipping because b does not use a at dye_a = " << dye_a << std::endl;
+            std::cout << "RECIPE = " << uint(recipes->get(b)) << std::endl;
+            continue;
+        }
         replaced[dye_a] = true;
         replaced_bs[dye_a] = b;
         replaced_recipes[dye_a] = recipes->get(b);
@@ -703,6 +707,7 @@ void filter_one(uint a){
                 uint c = (cr << 16) | (cg << 8) | cb;
                 // just removing ONE step for now, so this is perfect;
                 if(!prev_added->get(c)) continue;
+                if(c == a) continue;
                 r.depth = 255;
                 if(r.has_color_in_recipe(c, a)) continue;
                 r.depth = 255;
@@ -723,6 +728,7 @@ void filter_one(uint a){
                 recipes->set(b, replaced_recipes[i]);
                 depths->set(b, replaced_depths[i]);
             }
+            std::cout << "undoing at dye_a = " << dye_a << std::endl;
             return;
         }
         uint last = base_colors[best_dye];
