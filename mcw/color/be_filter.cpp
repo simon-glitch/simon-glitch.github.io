@@ -348,6 +348,7 @@ public:
     }
     // okay yeah this code is getting repetitive, but i also dont want super jank clunky code; and dry code would be jank and clunky;
     uint _find_depth(uint color, uint a_depth){
+        // std::cout << "Running _find_depth(" << color << ", " << a_depth << ")" << std::endl;
         a_depth++;
         uchar data = recipes->get(color);
         uchar dye_i = data & 0x0f;
@@ -358,7 +359,7 @@ public:
         uint lr = (last  & 0xff0000) >> 16;
         uint lg = (last  & 0x00ff00) >> 8;
         uint lb = (last  & 0x0000ff);
-        if(cr == lr && cg == lg && cb == lb){
+        if(color == last){
             return a_depth;
         }
         uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
@@ -475,10 +476,13 @@ void load_be(){
     // data is SoA: recipes, then closest;
     // recipes themselves is a bitpacked AoS: prev_added bit, 3 parity bits, last_dye_i;
     // but we don't need to process it much;
+    uint added_c = 0;
     for(uint j = 0; j < 1<<24; j++, i++){
         recipes->d[j] = uchar(saved[i]);
         prev_added->set(j, (uchar(saved[i]) & 0x80) >> 7);
+        if(prev_added->get(j)) added_c++;
     }
+    std::cout << "Added " << added_c << " recipes." << std::endl;
 }
 
 void recipe_examples(){
@@ -765,7 +769,7 @@ void filter_one(uint a){
             (((((last & 0x0000ff)      ) - ((best_c & 0x0000ff)      )) & 1) << 4) |
             best_dye
         );
-        depths->set(b, best_depth);
+        depths->set(b, best_depth + 1);
     }
     // track changes;
     for(uint dye_a = 0; dye_a < 16; dye_a++){
@@ -777,6 +781,12 @@ void filter_one(uint a){
             abort();
         }
         changed->set(b, changed->get(b) + 1);
+        
+        std::cout << "Changes on b = " << to_hex(b) << ":" << std::endl;
+        std::cout << "Exists: " << uint((replaced_recipes[dye_a] & 0x80) >> 7) << " -> " << uint(recipes->exists(b)) << std::endl;
+        std::cout << "Parity: " << uint((replaced_recipes[dye_a] & 0x70) >> 4) << " -> " << uint((recipes->get(b) & 0x70) >> 4) << std::endl;
+        std::cout << "Dye: " << uint(replaced_recipes[dye_a] & 0xf) << " -> " << uint(recipes->get(b) & 0xf) << std::endl;
+        std::cout << "Depth: " << uint(replaced_depths[dye_a]) << " -> " << uint(depths->get(b)) << std::endl;
     }
     filter_c++;
     prev_added->set(a, 0);
@@ -784,18 +794,19 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
-    // 0x169c9c;
-    for(uint c = 1481886; c < 1 << 24; c++){
-        if(prev_added->get(c)){
-            filter_one(c);
-            // if(changes_c > 200) break;
-            // std::cout << "A = " << c << std::endl;
-        }
-    }
+    filter_one(0x169c9c);
+    // for(uint c = 0x169c9c; c < 1 << 24; c++){
+    //     if(prev_added->get(c)){
+    //         filter_one(c);
+    //         // if(changes_c > 200) break;
+    //         // std::cout << "A = " << c << std::endl;
+    //     }
+    // }
 }
 
 int main(int argc, char const *argv[]){
     load_be();
+    find_all_depths();
     filter();
     // changes_c includes duplicate changes to the same recipe; meaning it is the sum of changed;
     std::cout << "Made " << changes_c << " changes." << std::endl;
@@ -804,7 +815,7 @@ int main(int argc, char const *argv[]){
         if(changed->get(i) > 0) changed_c++;
     }
     std::cout << "Changed " << changed_c << " recipes." << std::endl;
-    recipe_examples();
+    // recipe_examples();
     
     return 0;
 }
