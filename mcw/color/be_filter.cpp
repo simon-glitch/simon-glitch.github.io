@@ -219,9 +219,7 @@ public:
                     // just removing ONE step for now, so this is perfect;
                     if(!prev_added->get(c)) continue;
                     r.depth = 255;
-                    if(r.has_color_in_recipe(c, a)) continue;
-                    r.depth = 255;
-                    if(r.has_color_in_recipe(c, b)) continue;
+                    if(r.has_color_in_recipe(c, color)) continue;
                     uchar depth = depths->get(c);
                     if(depth < best_depth){
                         best_c = c;
@@ -272,7 +270,7 @@ public:
             uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
             uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
             uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
-            try_last((r << 16) | (g << 8) | b);
+            try_last((r << 16) | (g << 8) | b, 0);
             // std::cout << "end business" << std::endl;
             depth++;
             dyes.pop_back();
@@ -282,7 +280,7 @@ public:
         done_dyes = vector<uint>();
         dyes = vector<uint>();
         depth = depth_lim;
-        try_last(color);
+        try_last(color, 1);
     }
     // check if color is used in the full recipe to make result; returns false if color == result;
     bool has_color_in_recipe(uint result, uint color){
