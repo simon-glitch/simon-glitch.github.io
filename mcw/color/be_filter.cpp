@@ -164,11 +164,11 @@ public:
     // dyes, in reverse order;
     vector<uint> dyes;
     // this has no inputs because it's just a wrapper for a function; which definitely looks jank;
-    Recipe(){
-        done_dyes = vector<uint>();
-        dyes = vector<uint>();
-    }
+    Recipe(){}
     void try_last(uint color){
+        if(depth == 0){
+            return;
+        }
         // std::cout << "enter try_last" << std::endl;
         // std::cout << "color = " << color << std::endl;
         uchar data = recipes->get(color);
@@ -177,52 +177,105 @@ public:
             // std::cout << "color does not exist" << std::endl;
             return;
         }
-        uchar dye_i = data & 0x0f;
-        uint last = base_colors[dye_i];
-        uint cr = (color & 0xff0000) >> 16;
-        uint cg = (color & 0x00ff00) >> 8;
-        uint cb = (color & 0x0000ff);
-        uint lr = (last  & 0xff0000) >> 16;
-        uint lg = (last  & 0x00ff00) >> 8;
-        uint lb = (last  & 0x0000ff);
-        if(cr == lr && cg == lg && cb == lb){
-            // std::cout << "done? dye = " << dye_i << std::endl;
-            // std::cout << "cr = " << cr << std::endl;
-            // std::cout << "cg = " << cg << std::endl;
-            // std::cout << "cb = " << cb << std::endl;
-            done_dyes = dyes;
-            done_dyes.push_back(dye_i);
-            return;
+        // we need to check if we removed this item, and then copy the logic used in filter_one;
+        if(!prev_added->get(color)){
+            uint best_c = 0;
+            uchar best_dye = 0;
+            uchar best_depth = 255;
+            // so it's actually almost ALWAYS going to be 128 colors;
+            // the exceptions are for values outside the 0 to 255 range, since I think the formula can end up checking both -1 and 256;
+            for(uint dye_b = 0; dye_b < 16; dye_b++){
+                uint last = base_colors[dye_b];
+                uint br = (color & 0xff0000) >> 16;
+                uint bg = (color & 0x00ff00) >> 8;
+                uint bb = (color & 0x0000ff);
+                uint lr = (last  & 0xff0000) >> 16;
+                uint lg = (last  & 0x00ff00) >> 8;
+                uint lb = (last  & 0x0000ff);
+                // the following is pretty crazy code;
+                uint min_r = (2 * br > lr) ? 0 : 1;
+                // when 2 * br - lr == -1, this will overflow, and then underflow, and see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+                uint max_r = (2 * br - lr + 1 < 256) ? 1 : 0;
+                uint min_g = (2 * bg > lg) ? 0 : 1;
+                uint max_g = (2 * bg - lg + 1 < 256) ? 1 : 0;
+                uint min_b = (2 * bb > lb) ? 0 : 1;
+                uint max_b = (2 * bb - lb + 1 < 256) ? 1 : 0;
+                for(uint cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
+                for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
+                for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
+                    uint c = (cr << 16) | (cg << 8) | cb;
+                    // just removing ONE step for now, so this is perfect;
+                    if(!prev_added->get(c)) continue;
+                    uchar depth = depths->get(c);
+                    if(depth < best_depth){
+                        best_c = c;
+                        best_dye = dye_b;
+                        best_depth = depth;
+                    }
+                }
+            }
+            if(best_depth == 256){
+                std::cout << "Oh no! We removed the a for this b, and for some reason now we can't find a c, which means there is an extra annoying bug in the code somewhere and you get to spend the next 5 hours finding it, Simon! Hope you enjoy suffering XD XD." << std::endl;
+                abort();
+            }
+            uint last = base_colors[best_dye];
+            if(last == color){
+                done_dyes = dyes;
+                done_dyes.push_back(best_dye);
+                return;
+            }
+            
+            dyes.push_back(best_dye);
+            depth--;
+            try_last(best_c);
+            depth++;
+            dyes.pop_back();
         }
-        if(depth == 0){
-            // std::cout << "depth = 0" << std::endl;
-            return;
+        else{
+            uchar dye_i = data & 0x0f;
+            uint last = base_colors[dye_i];
+            if(last == color){
+                // std::cout << "done? dye = " << dye_i << std::endl;
+                // std::cout << "cr = " << cr << std::endl;
+                // std::cout << "cg = " << cg << std::endl;
+                // std::cout << "cb = " << cb << std::endl;
+                done_dyes = dyes;
+                done_dyes.push_back(dye_i);
+                return;
+            }
+            uint cr = (color & 0xff0000) >> 16;
+            uint cg = (color & 0x00ff00) >> 8;
+            uint cb = (color & 0x0000ff);
+            uint lr = (last  & 0xff0000) >> 16;
+            uint lg = (last  & 0x00ff00) >> 8;
+            uint lb = (last  & 0x0000ff);
+            
+            dyes.push_back(dye_i);
+            depth--;
+            // std::cout << "begin business" << std::endl;
+            uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
+            uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
+            uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
+            try_last((r << 16) | (g << 8) | b);
+            // std::cout << "end business" << std::endl;
+            depth++;
+            dyes.pop_back();
         }
-        
-        dyes.push_back(dye_i);
-        depth--;
-        // std::cout << "begin business" << std::endl;
-        uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
-        uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
-        uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
-        try_last((r << 16) | (g << 8) | b);
-        // std::cout << "end business" << std::endl;
-        depth++;
-        dyes.pop_back();
     }
-    void search(){
+    void search(uint color){
+        done_dyes = vector<uint>();
+        dyes = vector<uint>();
         depth = depth_lim;
-        try_last(res);
+        try_last(color);
     }
     // check if color is used in the full recipe to make result; returns false if color == result;
     bool has_color_in_recipe(uint result, uint color){
-        // this should only be run on valid colors;
-        // uchar data = recipes->get(result);
-        // early return makes sense now;
         if(depth == 0){
             return false;
         }
         
+        // this should only be run on valid colors;
+        // uchar data = recipes->get(result);
         uchar data = recipes->get(color);
         uchar dye_i = data & 0x0f;
         uint last = base_colors[dye_i];
@@ -242,7 +295,7 @@ public:
         uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
         uint prev = (r << 16) | (g << 8) | b;
         if(prev == color) return true;
-        return has_color_in_recipe(prev);
+        return has_color_in_recipe(prev, color);
     }
     // okay yeah this code is getting repetitive, but i also dont want super jank clunky code; and dry code would be jank and clunky;
     uint _find_depth(uint color, uint a_depth){
@@ -311,8 +364,8 @@ void see_recipe(string msg, uint i){
     }
     std::cout << msg << to_hex(i) << std::endl;
     
-    Recipe find_boi = Recipe(i);
-    find_boi.search();
+    Recipe find_boi = Recipe();
+    find_boi.search(i);
     
     std::cout << "Recipe [";
     for(auto it = find_boi.done_dyes.begin(); it != find_boi.done_dyes.end(); it++){
@@ -567,20 +620,25 @@ if the odd number is from the dye, there are still two possibilities:
 okay, so we check input = 2 * result - dye + (0 and 1) for all cases; im glad i proved that it works;
 */
 uint filter_c = 0;
+// we're gonna keep track of changes to help indicate whether things are working or not;
+uint changes_c = 0;
+auto changed = new Color_Recipes();
 // checks if one color can be removed and then removes it;
 void filter_one(uint a){
+    bool replaced[16] = {false};
     uint replaced_bs[16] = {};
     uchar replaced_recipes[16] = {};
     uchar replaced_depths[16] = {};
     for(uint dye_a = 0; dye_a < 16; dye_a++){
         uint b = mix(a, base_colors[dye_a]);
         if(!prev_added->get(b)) continue;
-        replaced_bs[dye_a] = b;
-        replaced_recipes[dye_a] = recipes->get(b);
-        replaced_depths[dye_a] = depths->get(b);
         Recipe r = Recipe();
         r.depth = 1;
         if(!r.has_color_in_recipe(b, a)) continue;
+        replaced[dye_a] = true;
+        replaced_bs[dye_a] = b;
+        replaced_recipes[dye_a] = recipes->get(b);
+        replaced_depths[dye_a] = depths->get(b);
         uint best_c = 0;
         uchar best_dye = 0;
         uchar best_depth = 255;
@@ -602,9 +660,9 @@ void filter_one(uint a){
             uint max_g = (2 * bg - lg + 1 < 256) ? 1 : 0;
             uint min_b = (2 * bb > lb) ? 0 : 1;
             uint max_b = (2 * bb - lb + 1 < 256) ? 1 : 0;
-            for(cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
-            for(cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
-            for(cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
+            for(uint cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
+            for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
+            for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
                 uint c = (cr << 16) | (cg << 8) | cb;
                 // just removing ONE step for now, so this is perfect;
                 if(!prev_added->get(c)) continue;
@@ -619,6 +677,7 @@ void filter_one(uint a){
         if(best_depth == 256){
             // this undoing logic is a bit jank but it is fine;
             for(uint i = 0; i < dye_a; i++){
+                if(!replaced[i]) continue;
                 uint b = replaced_bs[i];
                 recipes->set(b, replaced_recipes[i]);
                 depths->set(b, replaced_depths[i]);
@@ -635,6 +694,17 @@ void filter_one(uint a){
         );
         depths->set(b, best_depth);
     }
+    // track changes;
+    for(uint dye_a = 0; dye_a < 16; dye_a++){
+        if(!replaced[dye_a]) continue;
+        changes_c++;
+        uint b = mix(a, base_colors[dye_a]);
+        if(changed->get(b) == 255){
+            std::cout << "Oh no! I have very bad news, Simon! " << b << " has changed recipe 256 times! Your data structure doesn't allow for values greater than 255, so the entire world is going to explode! Just kidding about the last part." << std::endl;
+            abort();
+        }
+        changed->set(b, changed->get(b) + 1);
+    }
     filter_c++;
     prev_added->set(a, 0);
     // TODO: make the Recipe finder do a smart check for a's recipe is a was removed;
@@ -649,6 +719,13 @@ void filter(){
 int main(int argc, char const *argv[]){
     load_be();
     filter();
+    // changes_c includes duplicate changes to the same recipe; meaning it is the sum of changed;
+    std::cout << "Made " << changes_c << " changes." << std::endl;
+    uint changed_c = 0;
+    for(uint i = 0; i < 1<<24; i++){
+        if(changed->get(i) > 0) changed_c++;
+    }
+    std::cout << "Changed " << changed_c << " recipes." << std::endl;
     recipe_examples();
     
     return 0;
