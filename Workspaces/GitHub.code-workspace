@@ -12,5 +12,6 @@
             "**/.git": true,
         },
         "editor.tabSize": 4,
+        "liveServer.settings.multiRootWorkspaceName": "simon-glitch.github.io",
     },
 }
