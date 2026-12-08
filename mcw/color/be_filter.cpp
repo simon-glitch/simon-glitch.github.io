@@ -172,17 +172,17 @@ public:
         if(depth == 0){
             return;
         }
-        std::cout << "enter try_last" << std::endl;
-        std::cout << "color = " << color << std::endl;
+        // std::cout << "enter try_last" << std::endl;
+        // std::cout << "color = " << color << std::endl;
         uchar data = recipes->get(color);
-        std::cout << "data = " << uint(data) << std::endl;
+        // std::cout << "data = " << uint(data) << std::endl;
         if(!(data & 0x80)){
             // std::cout << "color does not exist" << std::endl;
             return;
         }
         // we need to check if we removed this item, and then copy the logic used in filter_one;
         if(!prev_added->get(color)){
-            std::cout << "finding last step w/o using the database" << std::endl;
+            // std::cout << "finding last step w/o using the database" << std::endl;
             if(special_step_c == 0){
                 std::cout << "Oh no! Looks like we somehow removed multiple steps when we only intended to remove 1. What fun." << std::endl;
                 
@@ -312,6 +312,7 @@ public:
         
         // this should only be run on valid colors;
         // uchar data = recipes->get(result);
+        
         uchar data = recipes->get(result);
         uchar dye_i = data & 0x0f;
         uint last = base_colors[dye_i];
@@ -321,7 +322,7 @@ public:
         uint lr = (last  & 0xff0000) >> 16;
         uint lg = (last  & 0x00ff00) >> 8;
         uint lb = (last  & 0x0000ff);
-        if(cr == lr && cg == lg && cb == lb){
+        if(last == result){
             return false;
         }
         
@@ -329,6 +330,13 @@ public:
         uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
         uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
         uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
+        
+        if(r > 255 || g > 255 || b > 255){
+            std::cout << "result = " << result << std::endl;
+            std::cout << "last = " << last << std::endl;
+            std::cout << "prev = (" << int(r) << "," << int(g) << "," << int(b) << ")" << std::endl;
+        }
+        
         uint prev = (r << 16) | (g << 8) | b;
         if(prev == color) return true;
         return has_color_in_recipe(prev, color);
@@ -669,8 +677,8 @@ void filter_one(uint a){
         Recipe r = Recipe();
         r.depth = 1;
         if(!r.has_color_in_recipe(b, a)){
-            std::cout << "skipping because b does not use a at dye_a = " << dye_a << std::endl;
-            std::cout << "RECIPE = " << uint(recipes->get(b)) << std::endl;
+            // std::cout << "skipping because b does not use a at dye_a = " << dye_a << std::endl;
+            // std::cout << "RECIPE = " << uint(recipes->get(b)) << std::endl;
             continue;
         }
         replaced[dye_a] = true;
@@ -712,6 +720,8 @@ void filter_one(uint a){
                 if(r.has_color_in_recipe(c, a)) continue;
                 r.depth = 255;
                 if(r.has_color_in_recipe(c, b)) continue;
+                std::cout << "  b = " << b;
+                std::cout << "; c = " << c << std::endl;
                 uchar depth = depths->get(c);
                 if(depth < best_depth){
                     best_c = c;
@@ -728,7 +738,7 @@ void filter_one(uint a){
                 recipes->set(b, replaced_recipes[i]);
                 depths->set(b, replaced_depths[i]);
             }
-            std::cout << "undoing at dye_a = " << dye_a << std::endl;
+            // std::cout << "undoing at dye_a = " << dye_a << std::endl;
             return;
         }
         uint last = base_colors[best_dye];
@@ -758,10 +768,12 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
-    for(uint c = 0x169c9c; c < 1 << 24; c++){
+    // 0x169c9c;
+    for(uint c = 1481886; c < 1 << 24; c++){
         if(prev_added->get(c)){
             filter_one(c);
-            break;
+            // if(changes_c > 200) break;
+            std::cout << "A = " << c << std::endl;
         }
     }
 }
