@@ -312,6 +312,11 @@ public:
         
         // this should only be run on valid colors;
         // uchar data = recipes->get(result);
+        // but there could be a bug! hahaha!
+        if(!prev_added->get(result)){
+            std::cout << "Dude this color does not work: " << result << std::endl;
+            abort();
+        }
         
         uchar data = recipes->get(result);
         uchar dye_i = data & 0x0f;
@@ -730,7 +735,7 @@ void filter_one(uint a){
                 }
             }
         }
-        if(best_depth == 256){
+        if(best_depth == 255){
             // this undoing logic is a bit jank but it is fine;
             for(uint i = 0; i < dye_a; i++){
                 if(!replaced[i]) continue;
@@ -742,6 +747,14 @@ void filter_one(uint a){
             return;
         }
         uint last = base_colors[best_dye];
+        if(mix(last, best_c) != b){
+            std::cout << "The new recipe for b does not work." << std::endl;
+            std::cout << "  b: " << b << std::endl;
+            std::cout << "  dye: " << last << std::endl;
+            std::cout << "  c: " << best_c << std::endl;
+            std::cout << "  mix: " << mix(last, best_c) << std::endl;
+            abort();
+        }
         recipes->set(b,
             0x80 |
             (((((last & 0xff0000) >> 16) - ((best_c & 0xff0000) >> 16)) & 1) << 6) |
