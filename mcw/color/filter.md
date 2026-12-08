@@ -3,7 +3,7 @@ Okay, so I have an idea for filtering the recipes for BE to make the database sm
 
 The idea is we could remove all of the leaf nodes, which are colors that are not needed to craft other colors. So let's say color A is not required as an intermediate step in any other color's recipe. To test for this:
 * We combine color A with all 16 dyes. Then for each result color B...
-* If B was removed from filtering before (when it was an A), skip it.
+* If B was removed from filtering before (when it was an A), treat it like a color that was not removed, since we will need to find a new recipe for B in order to also remove A.
 * If B does not use A on its last recipe step, then we can safely skip it.
 * We then look at all 16 to 128 colors, C, that could make B. We exclude C that don't work bc of the combination of rounding and a bounds check, which took me a good bit of thinking to figure out. We also exclude C that are not obtainable to begin with XD. Almost forgot that part. Also, if you're removing multiple steps, you need to make sure to only use C with 1 less step removed than the total number of steps you're removing, which makes multistep removal a bit more complex.
 * Then we check these 3 conditions: C must not be A. A must not be used in the full recipe to make C. B must not be used in the full recipe to make C.

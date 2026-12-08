@@ -310,10 +310,9 @@ public:
             return false;
         }
         
-        // this should only be run on valid colors;
-        // uchar data = recipes->get(result);
-        // but there could be a bug! hahaha!
-        if(!prev_added->get(result)){
+        // we check this instead of checking prev_added, since result can be a color that was removed from filtering;
+        // color should be a color that was not removed from filtering, since this code only removes 1 step from the database;
+        if(!recipes->exists(result)){
             std::cout << "Dude this color does not work: " << result << std::endl;
             abort();
         }
@@ -452,7 +451,9 @@ void save_be(){
     uint i = 0;
     uchar* mychars = new uchar[size];
     for(uint j = 0; j < (1<<24); j++, i++){
-        mychars[i] = recipes->d[j];
+        // it is a bit confusing, because this isnt used in the actual filtering process (when we're only removing one step),
+        // but we do get to remove the actual data on this step;
+        mychars[i] = prev_added->get(j) ? recipes->d[j] : 0x40;
     }
     
     std::cout << "Saving..." << std::endl;
@@ -682,7 +683,11 @@ void filter_one(uint a){
     uchar replaced_depths[16] = {};
     for(uint dye_a = 0; dye_a < 16; dye_a++){
         uint b = mix(a, base_colors[dye_a]);
-        if(!prev_added->get(b)) continue;
+        // if(!prev_added->get(b)) continue;
+        // actually, if there is a b that exists, but was removed from filtering before:
+        // we need to check if it has another way to make it;
+        // if it does, then we can remove a;
+        // if it does not, then we cannot remove a;
         Recipe r = Recipe();
         r.depth = 1;
         if(!r.has_color_in_recipe(b, a)){
@@ -739,6 +744,10 @@ void filter_one(uint a){
                 }
             }
         }
+        if(best_depth != 255 && best_depth > 200){
+            std::cout << "Seems the depth really does explode like I expected it to." << std::endl;
+            abort();
+        }
         if(best_depth > 40){
             // this undoing logic is a bit jank but it is fine;
             for(uint i = 0; i < dye_a; i++){
@@ -747,15 +756,12 @@ void filter_one(uint a){
                 recipes->set(b, replaced_recipes[i]);
                 depths->set(b, replaced_depths[i]);
             }
-            std::cout << "undoing at dye_a = " << dye_a << std::endl;
-            std::cout << "a = " << a << std::endl;
-            std::cout << "b = " << b << std::endl;
-            std::cout << "depth of a = " << uint(depths->get(a)) << std::endl;
-            std::cout << "depth of b = " << uint(depths->get(b)) << std::endl;
+            // std::cout << "  undoing at dye_a = " << dye_a << std::endl;
+            // std::cout << "  a = " << a << std::endl;
+            // std::cout << "  b = " << b << std::endl;
+            // std::cout << "  depth of a = " << uint(depths->get(a)) << std::endl;
+            // std::cout << "  depth of b = " << uint(depths->get(b)) << std::endl;
             return;
-        }
-        if(best_depth > 200){
-            std::cout << "Seems the depth really does explode like I expected it to." << std::endl;
         }
         uint last = base_colors[best_dye];
         if(mix(last, best_c) != b){
@@ -798,17 +804,59 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
-    // filter_one(0x835432); // brown;
-    filter_one(0x169c9c); // cyan;
-    // for(uint depth = 30; depth >= 1; depth--){
-    //     for(uint c = 0; c < 1 << 24; c++){
-    //         if(prev_added->get(c) && depths->get(c) == depth){
-    //             filter_one(c);
-    //             // if(changes_c > 200) break;
-    //             // std::cout << "A = " << c << std::endl;
-    //         }
-    //     }
-    // }
+    /*
+    0x169c9c, -- #169c9c cyan    ;
+    0x1d1d21, -- #1d1d21 black   ;
+    0x3ab3da, -- #3ab3da l_blue  ;
+    0x3c44aa, -- #3c44aa blue    ;
+    0x474f52, -- #474f52 gray    ;
+    0x5e7c16, -- #5e7c16 green   ;
+    0x80c71f, -- #80c71f lime    ;
+    0x835432, -- #835432 brown   ;
+    0x8932b8, -- #8932b8 purple  ;
+    0x9d9d97, -- #9d9d97 l_gray  ;
+    0xb02e26, -- #b02e26 red     ;
+    0xc74ebd, -- #c74ebd magenta ;
+    0xf0f0f0, -- #f0f0f0 white   ;
+    0xf38baa, -- #f38baa pink    ;
+    0xf9801d, -- #f9801d orange  ;
+    0xfed83d, -- #fed83d yellow  ;
+    */
+    // so filtering each of these works, but attempting to filter everything (and ALWAYS failing) and then trying to filtering these does not work; which means that changes are being made, but somehow never recorded;
+    // filter_one(0x169c9c); // cyan    ;
+    // filter_one(0x1d1d21); // black   ;
+    // filter_one(0x3ab3da); // l_blue  ;
+    // filter_one(0x3c44aa); // blue    ;
+    // filter_one(0x474f52); // gray    ;
+    // filter_one(0x5e7c16); // green   ;
+    // filter_one(0x80c71f); // lime    ;
+    // filter_one(0x835432); // brown   ;
+    // filter_one(0x8932b8); // purple  ;
+    // filter_one(0x9d9d97); // l_gray  ;
+    // filter_one(0xb02e26); // red     ;
+    // filter_one(0xc74ebd); // magenta ;
+    // filter_one(0xf0f0f0); // white   ;
+    // filter_one(0xf38baa); // pink    ;
+    // filter_one(0xf9801d); // orange  ;
+    // filter_one(0xfed83d); // yellow  ;
+    uint log_next = 0;
+    for(uint depth = 30; depth >= 1; depth--){
+        bool didnt_this_depth = false;
+        for(uint c = 0; c < 1 << 24; c++){
+            if(prev_added->get(c) && depths->get(c) == depth){
+                filter_one(c);
+                if(changes_c > log_next){
+                    while(changes_c > log_next) log_next += 100000;
+                    if(didnt_this_depth){
+                        std::cout << "depth = " << depth << std::endl;
+                        didnt_this_depth = false;
+                    }
+                    std::cout << "  A = " << c << std::endl;
+                    std::cout << "  changes_c = " << changes_c << std::endl;
+                }
+            }
+        }
+    }
 }
 
 
@@ -832,7 +880,17 @@ int main(int argc, char const *argv[]){
         if(changed->get(i) > 0) changed_c++;
     }
     std::cout << "Changed " << changed_c << " recipes." << std::endl;
-    // recipe_examples();
+    
+    uint prev_added_c = 0;
+    uint exists_c = 0;
+    for(uint i = 0; i < 1<<24; i++){
+        if(prev_added->get(i) > 0) prev_added_c++;
+        if(recipes->exists(i) > 0) exists_c++;
+    }
+    std::cout << "Remove " << (exists_c - prev_added_c) << " recipes." << std::endl;
+    
+    recipe_examples();
+    save_be();
     
     return 0;
 }
