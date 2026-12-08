@@ -154,18 +154,21 @@ void cycle(){
     added_any = (added_c > 0);
 }
 
+// i want to use the best depth for the filtering process;
+auto depths = new Color_Recipes();
+
 class Recipe{
 public:
     // temporary way to prevent infinite loop;
     uint depth = 0;
-    uint depth_lim = 100;
+    uint depth_lim = 255;
     // dyes, in reverse order;
     vector<uint> done_dyes;
     // dyes, in reverse order;
     vector<uint> dyes;
     // this has no inputs because it's just a wrapper for a function; which definitely looks jank;
     Recipe(){}
-    void try_last(uint color){
+    void try_last(uint color, uint special_step_c){
         if(depth == 0){
             return;
         }
@@ -179,11 +182,17 @@ public:
         }
         // we need to check if we removed this item, and then copy the logic used in filter_one;
         if(!prev_added->get(color)){
+            if(special_step_c == 0){
+                std::cout << "Oh no! Looks like we somehow removed multiple steps when we only intended to remove 1. What fun." << std::endl;
+                abort();
+            }
+            // you know it is getting REAL janked up when you gotta make a Recipe inside a Recipe;
+            Recipe r = Recipe();
             uint best_c = 0;
             uchar best_dye = 0;
             uchar best_depth = 255;
-            // so it's actually almost ALWAYS going to be 128 colors;
-            // the exceptions are for values outside the 0 to 255 range, since I think the formula can end up checking both -1 and 256;
+            // so this can be 16 to 128 colors;
+            // we need to check for values outside the 0 to 255 range; values end up WAY outside that range, which represents non-existant colors that we wish we had access to;
             for(uint dye_b = 0; dye_b < 16; dye_b++){
                 uint last = base_colors[dye_b];
                 uint br = (color & 0xff0000) >> 16;
@@ -193,19 +202,26 @@ public:
                 uint lg = (last  & 0x00ff00) >> 8;
                 uint lb = (last  & 0x0000ff);
                 // the following is pretty crazy code;
-                uint min_r = (2 * br > lr) ? 0 : 1;
-                // when 2 * br - lr == -1, this will overflow, and then underflow, and see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+                // we check for the upper bound too here, since this code is crazy;
+                uint min_r = (2 * br > lr) && (2 * br - lr < 256) ? 0 : 1;
+                // when 2 * br - lr == -1, this will see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+                // when 2 * br - lr < -1, this will see huge_value < 255, and will set max_r = 0; which funny enough, will prevent us from checking negative numbers;
                 uint max_r = (2 * br - lr + 1 < 256) ? 1 : 0;
-                uint min_g = (2 * bg > lg) ? 0 : 1;
+                uint min_g = (2 * bg > lg) && (2 * bg - lg < 256) ? 0 : 1;
                 uint max_g = (2 * bg - lg + 1 < 256) ? 1 : 0;
-                uint min_b = (2 * bb > lb) ? 0 : 1;
+                uint min_b = (2 * bb > lb) && (2 * bb - lb < 256) ? 0 : 1;
                 uint max_b = (2 * bb - lb + 1 < 256) ? 1 : 0;
+                // when 2 * br - lr == -1, an underflow happens, and then an overflow, and then the code runs correctly;
                 for(uint cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
                 for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
                 for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
                     uint c = (cr << 16) | (cg << 8) | cb;
                     // just removing ONE step for now, so this is perfect;
                     if(!prev_added->get(c)) continue;
+                    r.depth = 255;
+                    if(r.has_color_in_recipe(c, a)) continue;
+                    r.depth = 255;
+                    if(r.has_color_in_recipe(c, b)) continue;
                     uchar depth = depths->get(c);
                     if(depth < best_depth){
                         best_c = c;
@@ -227,7 +243,7 @@ public:
             
             dyes.push_back(best_dye);
             depth--;
-            try_last(best_c);
+            try_last(best_c, special_step_c - 1);
             depth++;
             dyes.pop_back();
         }
@@ -590,8 +606,6 @@ void graph_be(){
     delete graph;
 }
 
-// i want to use the best depth for the filtering process;
-auto depths = new Color_Recipes();
 void find_all_depths(){
     Recipe r = Recipe();
     for(uint i = 0; i < 1<<24; i++){
@@ -653,19 +667,26 @@ void filter_one(uint a){
             uint lg = (last  & 0x00ff00) >> 8;
             uint lb = (last  & 0x0000ff);
             // the following is pretty crazy code;
-            uint min_r = (2 * br > lr) ? 0 : 1;
-            // when 2 * br - lr == -1, this will overflow, and then underflow, and see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+            // we check for the upper bound too here, since this code is crazy;
+            uint min_r = (2 * br > lr) && (2 * br - lr < 256) ? 0 : 1;
+            // when 2 * br - lr == -1, this will see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+            // when 2 * br - lr < -1, this will see huge_value < 255, and will set max_r = 0; which funny enough, will prevent us from checking negative numbers;
             uint max_r = (2 * br - lr + 1 < 256) ? 1 : 0;
-            uint min_g = (2 * bg > lg) ? 0 : 1;
+            uint min_g = (2 * bg > lg) && (2 * bg - lg < 256) ? 0 : 1;
             uint max_g = (2 * bg - lg + 1 < 256) ? 1 : 0;
-            uint min_b = (2 * bb > lb) ? 0 : 1;
+            uint min_b = (2 * bb > lb) && (2 * bb - lb < 256) ? 0 : 1;
             uint max_b = (2 * bb - lb + 1 < 256) ? 1 : 0;
+            // when 2 * br - lr == -1, an underflow happens, and then an overflow, and then the code runs correctly;
             for(uint cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
             for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
             for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
                 uint c = (cr << 16) | (cg << 8) | cb;
                 // just removing ONE step for now, so this is perfect;
                 if(!prev_added->get(c)) continue;
+                r.depth = 255;
+                if(r.has_color_in_recipe(c, a)) continue;
+                r.depth = 255;
+                if(r.has_color_in_recipe(c, b)) continue;
                 uchar depth = depths->get(c);
                 if(depth < best_depth){
                     best_c = c;
