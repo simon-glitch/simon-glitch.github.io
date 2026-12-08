@@ -748,6 +748,10 @@ void filter_one(uint a){
                 depths->set(b, replaced_depths[i]);
             }
             std::cout << "undoing at dye_a = " << dye_a << std::endl;
+            std::cout << "a = " << a << std::endl;
+            std::cout << "b = " << b << std::endl;
+            std::cout << "depth of a = " << uint(depths->get(a)) << std::endl;
+            std::cout << "depth of b = " << uint(depths->get(b)) << std::endl;
             return;
         }
         if(best_depth > 200){
@@ -794,31 +798,33 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
+    filter_one(0x835432);
     // filter_one(4342067);
     // filter_one(0x169c9c);
-    for(uint depth = 30; depth >= 1; depth--){
-        for(uint c = 0; c < 1 << 24; c++){
-            if(prev_added->get(c) && depths->get(c) == depth){
-                filter_one(c);
-                // if(changes_c > 200) break;
-                // std::cout << "A = " << c << std::endl;
-            }
-        }
-    }
+    // for(uint depth = 30; depth >= 1; depth--){
+    //     for(uint c = 0; c < 1 << 24; c++){
+    //         if(prev_added->get(c) && depths->get(c) == depth){
+    //             filter_one(c);
+    //             // if(changes_c > 200) break;
+    //             // std::cout << "A = " << c << std::endl;
+    //         }
+    //     }
+    // }
 }
 
 
 int main(int argc, char const *argv[]){
     load_be();
     find_all_depths();
-    // filter();
-    Recipe r = Recipe();
-    r.depth = 255;
-    std::cout << "Gray in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[2]) ? "Y" : "n") << std::endl;
-    r.depth = 255;
-    std::cout << "Red  in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[5]) ? "Y" : "n") << std::endl;
-    std::cout << "Depth for 7b3e3c: " << uint(depths->get(0x7b3e3c)) << std::endl;
-    std::cout << "Recipe for 7b3e3c: " << uint(recipes->get(0x7b3e3c)) << std::endl;
+    std::cout << "Depth for brown: " << uint(depths->get(0x835432)) << std::endl;
+    filter();
+    // Recipe r = Recipe();
+    // r.depth = 255;
+    // std::cout << "Gray in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[2]) ? "Y" : "n") << std::endl;
+    // r.depth = 255;
+    // std::cout << "Red  in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[5]) ? "Y" : "n") << std::endl;
+    // std::cout << "Depth for 7b3e3c: " << uint(depths->get(0x7b3e3c)) << std::endl;
+    // std::cout << "Recipe for 7b3e3c: " << uint(recipes->get(0x7b3e3c)) << std::endl;
     
     // changes_c includes duplicate changes to the same recipe; meaning it is the sum of changed;
     std::cout << "Made " << changes_c << " changes." << std::endl;
