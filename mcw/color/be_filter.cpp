@@ -725,8 +725,8 @@ void filter_one(uint a){
                 if(r.has_color_in_recipe(c, a)) continue;
                 r.depth = 255;
                 if(r.has_color_in_recipe(c, b)) continue;
-                std::cout << "  b = " << b;
-                std::cout << "; c = " << c << std::endl;
+                // std::cout << "  b = " << b;
+                // std::cout << "; c = " << c << std::endl;
                 uchar depth = depths->get(c);
                 if(depth < best_depth){
                     best_c = c;
@@ -735,7 +735,7 @@ void filter_one(uint a){
                 }
             }
         }
-        if(best_depth == 255){
+        if(best_depth > 40){
             // this undoing logic is a bit jank but it is fine;
             for(uint i = 0; i < dye_a; i++){
                 if(!replaced[i]) continue;
@@ -745,6 +745,9 @@ void filter_one(uint a){
             }
             // std::cout << "undoing at dye_a = " << dye_a << std::endl;
             return;
+        }
+        if(best_depth > 200){
+            std::cout << "Seems the depth really does explode like I expected it to." << std::endl;
         }
         uint last = base_colors[best_dye];
         if(mix(last, best_c) != b){
@@ -786,7 +789,7 @@ void filter(){
         if(prev_added->get(c)){
             filter_one(c);
             // if(changes_c > 200) break;
-            std::cout << "A = " << c << std::endl;
+            // std::cout << "A = " << c << std::endl;
         }
     }
 }
