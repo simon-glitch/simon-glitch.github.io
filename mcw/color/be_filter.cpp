@@ -327,9 +327,6 @@ public:
         uint lr = (last  & 0xff0000) >> 16;
         uint lg = (last  & 0x00ff00) >> 8;
         uint lb = (last  & 0x0000ff);
-        if(last == result){
-            return false;
-        }
         
         depth--;
         uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
@@ -344,6 +341,9 @@ public:
         
         uint prev = (r << 16) | (g << 8) | b;
         if(prev == color) return true;
+        if(last == result){
+            return false;
+        }
         return has_color_in_recipe(prev, color);
     }
     // okay yeah this code is getting repetitive, but i also dont want super jank clunky code; and dry code would be jank and clunky;
@@ -813,7 +813,9 @@ int main(int argc, char const *argv[]){
     find_all_depths();
     // filter();
     Recipe r = Recipe();
+    r.depth = 255;
     std::cout << "Gray in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[2]) ? "Y" : "n") << std::endl;
+    r.depth = 255;
     std::cout << "Red  in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[5]) ? "Y" : "n") << std::endl;
     std::cout << "Depth for 7b3e3c: " << uint(depths->get(0x7b3e3c)) << std::endl;
     std::cout << "Recipe for 7b3e3c: " << uint(recipes->get(0x7b3e3c)) << std::endl;
