@@ -172,18 +172,39 @@ public:
         if(depth == 0){
             return;
         }
-        // std::cout << "enter try_last" << std::endl;
-        // std::cout << "color = " << color << std::endl;
+        std::cout << "enter try_last" << std::endl;
+        std::cout << "color = " << color << std::endl;
         uchar data = recipes->get(color);
-        // std::cout << "data = " << data << std::endl;
+        std::cout << "data = " << uint(data) << std::endl;
         if(!(data & 0x80)){
             // std::cout << "color does not exist" << std::endl;
             return;
         }
         // we need to check if we removed this item, and then copy the logic used in filter_one;
         if(!prev_added->get(color)){
+            std::cout << "finding last step w/o using the database" << std::endl;
             if(special_step_c == 0){
                 std::cout << "Oh no! Looks like we somehow removed multiple steps when we only intended to remove 1. What fun." << std::endl;
+                
+                uchar dye_i = data & 0x0f;
+                uint last = base_colors[dye_i];
+                uint cr = (color & 0xff0000) >> 16;
+                uint cg = (color & 0x00ff00) >> 8;
+                uint cb = (color & 0x0000ff);
+                uint lr = (last  & 0xff0000) >> 16;
+                uint lg = (last  & 0x00ff00) >> 8;
+                uint lb = (last  & 0x0000ff);
+                
+                dyes.push_back(dye_i);
+                depth--;
+                uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
+                uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
+                uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
+                uint prev = (r << 16) | (g << 8) | b;
+                std::cout << "according to database:" << std::endl;
+                std::cout << "* last dye = " << uint(dye_i) << std::endl;
+                std::cout << "* c = " << prev << std::endl;
+                
                 abort();
             }
             // you know it is getting REAL janked up when you gotta make a Recipe inside a Recipe;
@@ -228,7 +249,7 @@ public:
                     }
                 }
             }
-            if(best_depth == 256){
+            if(best_depth == 255){
                 std::cout << "Oh no! We removed the a for this b, and for some reason now we can't find a c, which means there is an extra annoying bug in the code somewhere and you get to spend the next 5 hours finding it, Simon! Hope you enjoy suffering XD XD." << std::endl;
                 abort();
             }
@@ -270,7 +291,8 @@ public:
             uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
             uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
             uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
-            try_last((r << 16) | (g << 8) | b, 0);
+            uint prev = (r << 16) | (g << 8) | b;
+            try_last(prev, 0);
             // std::cout << "end business" << std::endl;
             depth++;
             dyes.pop_back();
@@ -730,8 +752,11 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
-    for(uint c = 0; c < 1<<24; c++){
-        if(prev_added->get(c)) filter_one(c);
+    for(uint c = 0x169c9c; c < 1 << 24; c++){
+        if(prev_added->get(c)){
+            filter_one(c);
+            break;
+        }
     }
 }
 
@@ -758,5 +783,6 @@ int main(int argc, char const *argv[]){
 
 /*
 g++ be_filter.cpp -O3 -o be_filter.exe
+./be_filter.exe
 
 */

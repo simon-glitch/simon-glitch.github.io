@@ -6,8 +6,8 @@ The idea is we could remove all of the leaf nodes, which are colors that are not
 * If B was removed from filtering before (when it was an A), skip it.
 * If B does not use A on its last recipe step, then we can safely skip it.
 * We then look at all 16 to 128 colors, C, that could make B. We exclude C that don't work bc of the combination of rounding and a bounds check, which took me a good bit of thinking to figure out. We also exclude C that are not obtainable to begin with XD. Almost forgot that part. Also, if you're removing multiple steps, you need to make sure to only use C with 1 less step removed than the total number of steps you're removing, which makes multistep removal a bit more complex.
-* Then we check these 2 conditions: A must not be used in the full recipe to make C. B must not be used in the full recipe to make C.
-* There must be 1 C, for every B, where the 2 conditions pass. Then we can remove A. We must then make every B use the C with the least crafting steps needed.
+* Then we check these 3 conditions: C must not be A. A must not be used in the full recipe to make C. B must not be used in the full recipe to make C.
+* There must be 1 C, for every B, where the 3 conditions pass. Then we can remove A. We must then make every B use the C with the least crafting steps needed.
 
 Now, I can just do that for all colors repeatedly until no more can be removed from the database. Then for any color, we just need to check if it can be make from another color with 1 dye added, then add that to the recipe. Oh but wait, we could just add that to our removal check and remove a 2nd dye adding step. This means for a given color, there might be up to 1024 ways we'd have to check adding 2 dyes to it. If we remove a 3rd dye adding step, then we have to check 32768 ways.
 
