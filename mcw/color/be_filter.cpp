@@ -107,10 +107,11 @@ auto added = new Color_Exists();
 
 uint ic = 0;
 
-void add(uint color, uchar dye){
+/* data is exists, then parity bits, then dye; */
+void add(uint color, uchar data){
     if(recipes->exists(color)) return;
     added->set(color, 1);
-    recipes->set(color, dye);
+    recipes->set(color, data);
     // if(ic >= 17){
     //     std::cout << color << std::endl;
     // }
@@ -178,12 +179,12 @@ public:
         }
         uchar dye_i = data & 0x0f;
         uint last = base_colors[dye_i];
-        int cr = (color & 0xff0000) >> 16;
-        int cg = (color & 0x00ff00) >> 8;
-        int cb = (color & 0x0000ff);
-        int lr = (last  & 0xff0000) >> 16;
-        int lg = (last  & 0x00ff00) >> 8;
-        int lb = (last  & 0x0000ff);
+        uint cr = (color & 0xff0000) >> 16;
+        uint cg = (color & 0x00ff00) >> 8;
+        uint cb = (color & 0x0000ff);
+        uint lr = (last  & 0xff0000) >> 16;
+        uint lg = (last  & 0x00ff00) >> 8;
+        uint lb = (last  & 0x0000ff);
         if(cr == lr && cg == lg && cb == lb){
             // std::cout << "done? dye = " << dye_i << std::endl;
             // std::cout << "cr = " << cr << std::endl;
@@ -222,14 +223,15 @@ public:
             return false;
         }
         
+        uchar data = recipes->get(color);
         uchar dye_i = data & 0x0f;
         uint last = base_colors[dye_i];
-        int cr = (result & 0xff0000) >> 16;
-        int cg = (result & 0x00ff00) >> 8;
-        int cb = (result & 0x0000ff);
-        int lr = (last  & 0xff0000) >> 16;
-        int lg = (last  & 0x00ff00) >> 8;
-        int lb = (last  & 0x0000ff);
+        uint cr = (result & 0xff0000) >> 16;
+        uint cg = (result & 0x00ff00) >> 8;
+        uint cb = (result & 0x0000ff);
+        uint lr = (last  & 0xff0000) >> 16;
+        uint lg = (last  & 0x00ff00) >> 8;
+        uint lb = (last  & 0x0000ff);
         if(cr == lr && cg == lg && cb == lb){
             return false;
         }
@@ -241,6 +243,29 @@ public:
         uint prev = (r << 16) | (g << 8) | b;
         if(prev == color) return true;
         return has_color_in_recipe(prev);
+    }
+    // okay yeah this code is getting repetitive, but i also dont want super jank clunky code; and dry code would be jank and clunky;
+    uint _find_depth(uint color, uint a_depth){
+        a_depth++;
+        uchar data = recipes->get(color);
+        uchar dye_i = data & 0x0f;
+        uint last = base_colors[dye_i];
+        uint cr = (color & 0xff0000) >> 16;
+        uint cg = (color & 0x00ff00) >> 8;
+        uint cb = (color & 0x0000ff);
+        uint lr = (last  & 0xff0000) >> 16;
+        uint lg = (last  & 0x00ff00) >> 8;
+        uint lb = (last  & 0x0000ff);
+        if(cr == lr && cg == lg && cb == lb){
+            return a_depth;
+        }
+        uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
+        uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
+        uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
+        return _find_depth((r << 16) | (g << 8) | b, a_depth);
+    }
+    uint find_depth(uint color){
+        return _find_depth(color, 0);
     }
 };
 
@@ -511,15 +536,108 @@ void graph_be(){
     
     delete graph;
 }
+
+// i want to use the best depth for the filtering process;
+auto depths = new Color_Recipes();
+void find_all_depths(){
+    Recipe r = Recipe();
+    for(uint i = 0; i < 1<<24; i++){
+        if(prev_added->get(i)){
+            depths->set(i, r.find_depth(i));
+        }
+    }
+}
+
+/*
+input = 2 * result - dye + 1 always works for all cases of mixing an even and an odd;
+
+if the dye has an even number, then we check both of these:
+* input = 2 * result - dye;
+* input = 2 * result - dye + 1;
+if the odd number is from the dye, there are still two possibilities:
+* input = 2 * result - dye;
+* input = 2 * result - dye + 1; why? well let's see;
+    * result = (input + dye - (input is odd ? 1 : 0)) / 2;
+    * input is even, so:
+    * result = (input + dye) / 2;
+    * result = (2 * result - dye + 1 + dye) / 2;
+    * result = (2 * result + 1) / 2;
+    * since the 1/2 is rounded down, it works;
+
+okay, so we check input = 2 * result - dye + (0 and 1) for all cases; im glad i proved that it works;
+*/
+uint filter_c = 0;
 // checks if one color can be removed and then removes it;
 void filter_one(uint a){
-    for(uint dye = 0; dye < 16; dye++){
-        uint b = mix(a, base_colors[dye]);
+    uint replaced_bs[16] = {};
+    uchar replaced_recipes[16] = {};
+    uchar replaced_depths[16] = {};
+    for(uint dye_a = 0; dye_a < 16; dye_a++){
+        uint b = mix(a, base_colors[dye_a]);
+        if(!prev_added->get(b)) continue;
+        replaced_bs[dye_a] = b;
+        replaced_recipes[dye_a] = recipes->get(b);
+        replaced_depths[dye_a] = depths->get(b);
         Recipe r = Recipe();
         r.depth = 1;
         if(!r.has_color_in_recipe(b, a)) continue;
-        // 3rd step of filter.md;
+        uint best_c = 0;
+        uchar best_dye = 0;
+        uchar best_depth = 255;
+        // so it's actually almost ALWAYS going to be 128 colors;
+        // the exceptions are for values outside the 0 to 255 range, since I think the formula can end up checking both -1 and 256;
+        for(uint dye_b = 0; dye_b < 16; dye_b++){
+            uint last = base_colors[dye_b];
+            uint br = (b & 0xff0000) >> 16;
+            uint bg = (b & 0x00ff00) >> 8;
+            uint bb = (b & 0x0000ff);
+            uint lr = (last  & 0xff0000) >> 16;
+            uint lg = (last  & 0x00ff00) >> 8;
+            uint lb = (last  & 0x0000ff);
+            // the following is pretty crazy code;
+            uint min_r = (2 * br > lr) ? 0 : 1;
+            // when 2 * br - lr == -1, this will overflow, and then underflow, and see 0 < 256, which will pass; which is what we want, because we will then check 0 as an input;
+            uint max_r = (2 * br - lr + 1 < 256) ? 1 : 0;
+            uint min_g = (2 * bg > lg) ? 0 : 1;
+            uint max_g = (2 * bg - lg + 1 < 256) ? 1 : 0;
+            uint min_b = (2 * bb > lb) ? 0 : 1;
+            uint max_b = (2 * bb - lb + 1 < 256) ? 1 : 0;
+            for(cr = 2 * br - lr + min_r; cr <= 2 * br - lr + max_r; cr++)
+            for(cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
+            for(cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
+                uint c = (cr << 16) | (cg << 8) | cb;
+                // just removing ONE step for now, so this is perfect;
+                if(!prev_added->get(c)) continue;
+                uchar depth = depths->get(c);
+                if(depth < best_depth){
+                    best_c = c;
+                    best_dye = dye_b;
+                    best_depth = depth;
+                }
+            }
+        }
+        if(best_depth == 256){
+            // this undoing logic is a bit jank but it is fine;
+            for(uint i = 0; i < dye_a; i++){
+                uint b = replaced_bs[i];
+                recipes->set(b, replaced_recipes[i]);
+                depths->set(b, replaced_depths[i]);
+            }
+            return;
+        }
+        uint last = base_colors[best_dye];
+        recipes->set(b,
+            0x80 |
+            (((((last & 0xff0000) >> 16) - ((best_c & 0xff0000) >> 16)) & 1) << 6) |
+            (((((last & 0x00ff00) >>  8) - ((best_c & 0x00ff00) >>  8)) & 1) << 5) |
+            (((((last & 0x0000ff)      ) - ((best_c & 0x0000ff)      )) & 1) << 4) |
+            best_dye
+        );
+        depths->set(b, best_depth);
     }
+    filter_c++;
+    prev_added->set(a, 0);
+    // TODO: make the Recipe finder do a smart check for a's recipe is a was removed;
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
@@ -529,23 +647,8 @@ void filter(){
 }
 
 int main(int argc, char const *argv[]){
-    for(uint i = 0; i < 16; i++){
-        add(base_colors[i], i);
-    }
-    while(added_any){
-        std::cout << "Cycle " << ic << std::endl;
-        ic++;
-        cycle();
-        uint found = 0;
-        for(uint i = 0; i < 1<<24; i++){
-            if(recipes->exists(i)){
-                found++;
-            }
-        }
-        std::cout << "Found colors: " << found << std::endl;
-    }
-    
     load_be();
+    filter();
     recipe_examples();
     
     return 0;
