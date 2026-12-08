@@ -471,7 +471,7 @@ int main(int argc, char const *argv[]){
         std::cout << "Found colors: " << found << std::endl;
     }
     
-    // save_be();
+    save_be();
     recipe_examples();
     all_dye_c();
     // graph_be();

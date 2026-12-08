@@ -798,9 +798,8 @@ void filter_one(uint a){
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
-    filter_one(0x835432);
-    // filter_one(4342067);
-    // filter_one(0x169c9c);
+    // filter_one(0x835432); // brown;
+    filter_one(0x169c9c); // cyan;
     // for(uint depth = 30; depth >= 1; depth--){
     //     for(uint c = 0; c < 1 << 24; c++){
     //         if(prev_added->get(c) && depths->get(c) == depth){
@@ -816,7 +815,7 @@ void filter(){
 int main(int argc, char const *argv[]){
     load_be();
     find_all_depths();
-    std::cout << "Depth for brown: " << uint(depths->get(0x835432)) << std::endl;
+    // std::cout << "Depth for brown: " << uint(depths->get(0x835432)) << std::endl;
     filter();
     // Recipe r = Recipe();
     // r.depth = 255;
