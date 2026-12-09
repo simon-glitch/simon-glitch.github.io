@@ -14,6 +14,26 @@ namespace be{
 typedef unsigned int uint;
 typedef unsigned char uchar;
 
+const char* hex = "0123456789abcdef";
+string to_hex(uint c){
+    return string({
+        hex[(c & 0xf00000) >> 20],
+        hex[(c & 0x0f0000) >> 16],
+        hex[(c & 0x00f000) >> 12],
+        hex[(c & 0x000f00) >>  8],
+        hex[(c & 0x0000f0) >>  4],
+        hex[ c & 0x00000f       ],
+    });
+}
+string hex_c(char c){
+    char* cc = new char[2];
+    cc[0] = hex[c];
+    cc[1] = hex[16];
+    string s = string(cc);
+    delete cc;
+    return s;
+}
+
 class Color_Recipes{
 public:
     /**
@@ -182,7 +202,7 @@ public:
             // std::cout << "color does not exist" << std::endl;
             return;
         }
-        uchar filter_depth = filter_depths->get(color)
+        uchar filter_depth = filter_depths->get(color);
         // we need to check if we removed this item, and then copy the logic used in filter_one;
         if(filter_depth > filter_depth_lim){
             std::cout << "Oh no! Looks like we somehow removed multiple steps when we only intended to remove 1. What fun." << std::endl;
@@ -233,9 +253,11 @@ public:
                 for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
                 for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
                     uint c = (cr << 16) | (cg << 8) | cb;
+                    if(!recipes->exists(c)) continue;
                     r.depth = 255;
                     if(r.has_color_in_recipe(c, color)) continue;
                     uchar depth = depths->get(c);
+                    uchar filter_depth = filter_depths->get(c);
                     if(
                         filter_depth < best_filter_depth ||
                         (filter_depth == best_filter_depth && depth < best_depth)
@@ -313,7 +335,7 @@ public:
         // 2. we don't need to search backward since we can just use the data in recipes; unlike try_last, which does search backward; since i will have to translate it to JavaScript in the future;
         // similarly, we dont care if color was removed from filtering, since the needed data will be in recipes;
         if(!recipes->exists(result)){
-            std::cout << "Dude this color does not work: " << result << std::endl;
+            std::cout << "Dude this color does not work: " << to_hex(result) << std::endl;
             abort();
         }
         
@@ -384,26 +406,6 @@ void verify(uint c, vector<uint> dyes){
         std::cout << "Recipe is incorrect." << std::endl;
         std::cout << "Got " << color << std::endl;
     }
-}
-
-const char* hex = "0123456789abcdef";
-string to_hex(uint c){
-    return string({
-        hex[(c & 0xf00000) >> 20],
-        hex[(c & 0x0f0000) >> 16],
-        hex[(c & 0x00f000) >> 12],
-        hex[(c & 0x000f00) >>  8],
-        hex[(c & 0x0000f0) >>  4],
-        hex[ c & 0x00000f       ],
-    });
-}
-string hex_c(char c){
-    char* cc = new char[2];
-    cc[0] = hex[c];
-    cc[1] = hex[16];
-    string s = string(cc);
-    delete cc;
-    return s;
 }
 
 void see_recipe(string msg, uint i){
@@ -480,6 +482,7 @@ void load_be(){
     uint added_c = 0;
     for(uint j = 0; j < 1<<24; j++, i++){
         recipes->d[j] = uchar(saved[i]);
+        if(recipes->exists(j)) added_c++;
     }
     std::cout << "Added " << added_c << " recipes." << std::endl;
 }
@@ -679,7 +682,7 @@ auto changed = new Color_Recipes();
  * @param can_make_depth_worse whether the filtering process is allowed to make color recipes longer (which would increase depth);
  */
 void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
-    if(filter_depth->get(a) >= max_filter_depth) return;
+    if(filter_depths->get(a) >= max_filter_depth) return;
     
     bool replaced[16] = {false};
     uint replaced_bs[16] = {};
@@ -734,6 +737,7 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
             for(uint cg = 2 * bg - lg + min_g; cg <= 2 * bg - lg + max_g; cg++)
             for(uint cb = 2 * bb - lb + min_b; cb <= 2 * bb - lb + max_b; cb++){
                 uint c = (cr << 16) | (cg << 8) | cb;
+                if(!recipes->exists(c)) continue;
                 if(c == a) continue;
                 r.depth = 255;
                 if(r.has_color_in_recipe(c, a)) continue;
@@ -813,8 +817,27 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
         // std::cout << "Depth: " << uint(replaced_depths[dye_a]) << " -> " << uint(depths->get(b)) << std::endl;
     }
     filter_c++;
-    filter_depth->set(a, filter_depth->get(a) + 1);
+    filter_depths->set(a, filter_depths->get(a) + 1);
     // TODO: make the Recipe finder do a smart check for a's recipe is a was removed;
+}
+void filter_sub(uchar filter_depth_lim, uint& log_next){
+    for(uint depth = 30; depth >= 1; depth--){
+        bool didnt_this_depth = true;
+        for(uint a = 0; a < 1 << 24; a++){
+            if(recipes->exists(a) && depths->get(a) == depth){
+                filter_one(a, filter_depth_lim, false);
+                if(changes_c > log_next){
+                    while(changes_c > log_next) log_next += 100000;
+                    if(didnt_this_depth){
+                        std::cout << "depth = " << depth << std::endl;
+                        didnt_this_depth = false;
+                    }
+                    std::cout << "  A = " << a << std::endl;
+                    std::cout << "  changes_c = " << changes_c << std::endl;
+                }
+            }
+        }
+    }
 }
 // just loops over all colors, trying filter_one until its done;
 void filter(){
@@ -854,22 +877,17 @@ void filter(){
     // filter_one(0xf9801d); // orange  ;
     // filter_one(0xfed83d); // yellow  ;
     uint log_next = 0;
-    for(uint depth = 30; depth >= 1; depth--){
-        bool didnt_this_depth = false;
-        for(uint a = 0; a < 1 << 24; a++){
-            if(recipes->exists(a) && depths->get(a) == depth){
-                filter_one(a, 1, true);
-                if(changes_c > log_next){
-                    while(changes_c > log_next) log_next += 100000;
-                    if(didnt_this_depth){
-                        std::cout << "depth = " << depth << std::endl;
-                        didnt_this_depth = false;
-                    }
-                    std::cout << "  A = " << a << std::endl;
-                    std::cout << "  changes_c = " << changes_c << std::endl;
-                }
-            }
-        }
+    uint prev_changes_c = changes_c;
+    while(true){
+        // so weird problem: doing multipler iterations of this does not allow it to remove more recipes;
+        // actually maybe that makes sense;
+        filter_sub(1, log_next);
+        // okay, this second pass does not work;
+        // it fails to extend anything, which doesn't make sense; it should simply be able to extend the recipes with 1 removal;
+        // in fact, mathematically, this should remove at least 1; so it removing NONE means there is a bug, without a doubt;
+        filter_sub(2, log_next);
+        if(prev_changes_c == changes_c) break;
+        prev_changes_c = changes_c;
     }
 }
 
@@ -918,5 +936,144 @@ int main(int argc, char const *argv[]){
 /*
 g++ be_filter.cpp -O3 -o be_filter.exe
 ./be_filter.exe
+
+Loading...
+Loaded.
+Added 4732109 recipes.
+  A = 5912986
+  changes_c = 3
+  A = 12929075
+  changes_c = 100002
+  A = 3310507
+  changes_c = 200003
+  A = 4468781
+  changes_c = 300002
+  A = 5543882
+  changes_c = 400001
+  A = 6581675
+  changes_c = 500001
+  A = 7615782
+  changes_c = 600001
+  A = 8617372
+  changes_c = 700001
+  A = 9618627
+  changes_c = 800001
+  A = 10601928
+  changes_c = 900001
+  A = 11550304
+  changes_c = 1000002
+  A = 12409009
+  changes_c = 1100001
+  A = 13287551
+  changes_c = 1200003
+  A = 14191234
+  changes_c = 1300001
+  A = 15121528
+  changes_c = 1400001
+  A = 5079179
+  changes_c = 1500005
+  A = 6902124
+  changes_c = 1600007
+  A = 8291947
+  changes_c = 1700007
+  A = 10186613
+  changes_c = 1800005
+  A = 15120961
+  changes_c = 1900004
+Made 1900307 changes.
+Changed 1405458 recipes.
+Filtered out 856069 recipes.
+Base armor color: a06540
+Recipe [brown   ,brown   ,pink    ,yellow  ,orange  ,]
+Recipe is correct.
+Color not found: 44aff5
+Badlands: 4e7f81
+Recipe [cyan    ,brown   ,magenta ,green   ,l_blue  ,]
+Recipe is correct.
+Eroded Badlands: 497f99
+Recipe [cyan    ,blue    ,l_gray  ,orange  ,magenta ,]
+Recipe is correct.
+Wooded Badlands: 55809e
+Recipe [cyan    ,magenta ,blue    ,lime    ,white   ,gray    ,]
+Recipe is correct.
+Desert: 32a598
+Recipe [cyan    ,l_blue  ,lime    ,l_blue  ,lime    ,black   ,]
+Recipe is correct.
+Color not found: 1a7aa1
+Savanna: 2c8b9c
+Recipe [cyan    ,l_blue  ,gray    ,black   ,magenta ,blue    ,]
+Recipe is correct.
+Savanna Plateau: 2590a8
+Recipe [cyan    ,l_blue  ,blue    ,cyan    ,black   ,gray    ,blue    ,]
+Recipe is correct.
+Nether: 905957
+Recipe [red     ,cyan    ,pink    ,orange  ,purple  ,black   ,]
+Recipe is correct.
+Color not found: 3f76e4
+Color not found: 14a2c5
+Color not found: 1b9ed8
+Color not found: 0d8ae3
+Mushroom Fields: 8a8997
+Recipe [l_gray  ,l_blue  ,red     ,magenta ,red     ,magenta ,brown   ,]
+Recipe is correct.
+Mushroom Field Shore: 818193
+Recipe [l_gray  ,blue    ,l_gray  ,red     ,lime    ,l_blue  ,]
+Recipe is correct.
+Color not found: 157cab
+Color not found: 34bf89
+Swamp: 617b64
+Recipe [blue    ,lime    ,lime    ,red     ,lime    ,]
+Recipe is correct.
+Swamp Hills: 4c6156
+Recipe [gray    ,green   ,blue    ,cyan    ,white   ,black   ,]
+Recipe is correct.
+Mangrove Swamp: 3a7a6a
+Recipe [cyan    ,green   ,black   ,purple  ,pink    ,brown   ,]
+Recipe is correct.
+Color not found: 1e97f2
+Color not found: 20a3cc
+Color not found: 3b6cd1
+Color not found: 056bd1
+Pale Garden: 76889d
+Recipe [l_gray  ,blue    ,l_blue  ,l_gray  ,brown   ,lime    ,]
+Recipe is correct.
+Color not found: 0677ce
+Color not found: 0a74c4
+Dappled Forest: 375154
+Recipe [gray    ,black   ,cyan    ,cyan    ,pink    ,black   ,]
+Recipe is correct.
+Color not found: 1787d4
+Color not found: 02b0e5
+Color not found: 0d96db
+Color not found: 2080c9
+Color not found: 2570b5
+Color not found: 0084ff
+The End: 62529e
+Recipe [blue    ,magenta ,black   ,l_blue  ,white   ,lime    ,]
+Recipe is correct.
+Color not found: 5db7ef
+Old Growth Pine Taiga: 2d6d77
+Recipe [cyan    ,gray    ,black   ,purple  ,gray    ,]
+Recipe is correct.
+Giant Tree Taiga Hills: 286378
+Recipe [cyan    ,black   ,purple  ,black   ,blue    ,gray    ,cyan    ,]
+Recipe is correct.
+Taiga: 287082
+Recipe [cyan    ,blue    ,black   ,green   ,gray    ,green   ,gray    ,]
+Recipe is correct.
+Color not found: 236583
+Color not found: 1e6b82
+Color not found: 007bf7
+Color not found: 0e63ab
+Color not found: 045cd5
+Color not found: 0d67bb
+Color not found: 1463a5
+Color not found: 14559b
+Color not found: 1156a7
+Color not found: 185390
+Color not found: 205e83
+Color not found: 245b78
+Saving...
+Saved.
 
 */
