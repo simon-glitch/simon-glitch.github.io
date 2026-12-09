@@ -128,6 +128,10 @@ auto added = new Color_Exists();
 auto depths = new Color_Recipes();
 // this is the number of steps that have been filtered out (of the database) for the given color; and by equivalence, the number of steps you'll need to look backward to find its recipe;
 auto filter_depths = new Color_Recipes();
+uint filter_c = 0;
+// we're gonna keep track of changes to help indicate whether things are working or not;
+uint changes_c = 0;
+auto changed = new Color_Recipes();
 
 uint ic = 0;
 
@@ -181,6 +185,7 @@ void cycle(){
 
 class Recipe{
 public:
+    uint start_color = 0;
     // temporary way to prevent infinite loop;
     uint depth = 0;
     uint depth_lim = 255;
@@ -205,25 +210,27 @@ public:
         uchar filter_depth = filter_depths->get(color);
         // we need to check if we removed this item, and then copy the logic used in filter_one;
         if(filter_depth > filter_depth_lim){
-            std::cout << "Oh no! Looks like we somehow removed multiple steps when we only intended to remove 1. What fun." << std::endl;
-            uchar dye_i = data & 0x0f;
-            uint last = base_colors[dye_i];
-            uint cr = (color & 0xff0000) >> 16;
-            uint cg = (color & 0x00ff00) >> 8;
-            uint cb = (color & 0x0000ff);
-            uint lr = (last  & 0xff0000) >> 16;
-            uint lg = (last  & 0x00ff00) >> 8;
-            uint lb = (last  & 0x0000ff);
+            std::cout << "Oh no! Looks like we somehow removed more steps than allowed. What fun." << std::endl;
+            std::cout << "According to database:" << std::endl;
+            std::cout << "* Color: " << to_hex(color) << std::endl;
+            uint recipe = recipes->get(color);
+            std::cout << "* Recipe: " << hex_c((recipe & 0xf0) >> 4) << hex_c(recipe & 0x0f) << std::endl;
+            std::cout << "* Depth: " << uint(depths->get(color)) << std::endl;
+            std::cout << "* Filter depth: " << uint(filter_depths->get(color)) << std::endl;
+            std::cout << "* Changes: " << uint(changed->get(color)) << std::endl;
             
-            dyes.push_back(dye_i);
-            depth--;
-            uint r = (2 * cr - lr) + ((data & 0x40) >> 6);
-            uint g = (2 * cg - lg) + ((data & 0x20) >> 5);
-            uint b = (2 * cb - lb) + ((data & 0x10) >> 4);
-            uint prev = (r << 16) | (g << 8) | b;
-            std::cout << "according to database:" << std::endl;
-            std::cout << "* last dye = " << uint(dye_i) << std::endl;
-            std::cout << "* c = " << prev << std::endl;
+            std::cout << "Recipe from c:" << std::endl;
+            for(auto it = dyes.rbegin(); it != dyes.rend(); it++){
+                std::cout << "  Dye: " << base_colors_names[*it] << std::endl;
+                color = mix(color, base_colors[*it]);
+                std::cout << "    Color: " << to_hex(color) << std::endl;
+                uint recipe = recipes->get(color);
+                std::cout << "    Recipe: " << hex_c((recipe & 0xf0) >> 4) << hex_c(recipe & 0x0f) << std::endl;
+                std::cout << "    Depth: " << uint(depths->get(color)) << std::endl;
+                std::cout << "    Filter depth: " << uint(filter_depths->get(color)) << std::endl;
+                std::cout << "    Changes: " << uint(changed->get(color)) << std::endl;
+            }
+            std::cout << "Start color: " << to_hex(start_color) << std::endl;
             
             abort();
         }
@@ -319,6 +326,7 @@ public:
         }
     }
     void search(uint color){
+        start_color = color;
         done_dyes = vector<uint>();
         dyes = vector<uint>();
         depth = depth_lim;
@@ -672,10 +680,6 @@ if the odd number is from the dye, there are still two possibilities:
 
 okay, so we check input = 2 * result - dye + (0 and 1) for all cases; im glad i proved that it works;
 */
-uint filter_c = 0;
-// we're gonna keep track of changes to help indicate whether things are working or not;
-uint changes_c = 0;
-auto changed = new Color_Recipes();
 /**
  * checks if one color can be removed and then removes it;
  * @param max_filter_depth maximum value for filter depth of B in filter_depths; the filter depth for C is therefore required to be max_filter_depth-1 or less; max_filter_depth should be at least 1, since otherwise nothing can be filtered;
@@ -773,6 +777,7 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
                 uint b = replaced_bs[i];
                 recipes->set(b, replaced_recipes[i]);
                 depths->set(b, replaced_depths[i]);
+                filter_depths->set(b, replaced_filter_depths[i]);
             }
             // std::cout << "  undoing at dye_a = " << dye_a << std::endl;
             // std::cout << "  a = " << a << std::endl;
@@ -798,6 +803,7 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
             best_dye
         );
         depths->set(b, best_depth + 1);
+        filter_depths->set(b, best_filter_depth > 0 ? best_filter_depth + 1 : 0);
     }
     // track changes;
     for(uint dye_a = 0; dye_a < 16; dye_a++){
@@ -818,14 +824,13 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
     }
     filter_c++;
     filter_depths->set(a, filter_depths->get(a) + 1);
-    // TODO: make the Recipe finder do a smart check for a's recipe is a was removed;
 }
-void filter_sub(uchar filter_depth_lim, uint& log_next){
-    for(uint depth = 30; depth >= 1; depth--){
+void filter_sub(uchar min_depth, uchar max_depth, uchar filter_depth_lim, bool can_make_depth_worse, uint& log_next){
+    for(uint depth = max_depth; depth >= min_depth; depth--){
         bool didnt_this_depth = true;
         for(uint a = 0; a < 1 << 24; a++){
             if(recipes->exists(a) && depths->get(a) == depth){
-                filter_one(a, filter_depth_lim, false);
+                filter_one(a, filter_depth_lim, can_make_depth_worse);
                 if(changes_c > log_next){
                     while(changes_c > log_next) log_next += 100000;
                     if(didnt_this_depth){
@@ -878,25 +883,40 @@ void filter(){
     // filter_one(0xfed83d); // yellow  ;
     uint log_next = 0;
     uint prev_changes_c = changes_c;
-    while(true){
-        // so weird problem: doing multipler iterations of this does not allow it to remove more recipes;
-        // actually maybe that makes sense;
-        filter_sub(1, log_next);
-        // okay, this second pass does not work;
-        // it fails to extend anything, which doesn't make sense; it should simply be able to extend the recipes with 1 removal;
-        // in fact, mathematically, this should remove at least 1; so it removing NONE means there is a bug, without a doubt;
-        filter_sub(2, log_next);
-        if(prev_changes_c == changes_c) break;
-        prev_changes_c = changes_c;
-    }
+    // so weird problem: doing multipler iterations of this does not allow it to remove more recipes;
+    // actually maybe that makes sense;
+    filter_sub(6, 40, 1, false, log_next);
+    filter_sub(5, 40, 2, true, log_next);
+    // okay, this second pass does not work;
+    // it fails to extend anything, which doesn't make sense; it should simply be able to extend the recipes with 1 removal;
+    // in fact, mathematically, this should remove at least 1; so it removing NONE means there is a bug, without a doubt;
+    // okay, i have even WORSE news; this actually UNFILTERS some numbers; you know what that means?
+    // filter_sub(2, true, log_next);
+    // while(true){
+    //     if(prev_changes_c == changes_c) break;
+    //     prev_changes_c = changes_c;
+    // }
 }
-
+void depth_table(){
+    std::cout << "(Depth: Number of recipes with that depth):" << std::endl;
+    for(uint depth = 1; depth < 255; depth++){
+        uint depth_c = 0;
+        for(uint i = 0; i < 1<<24; i++){
+            if(depths->get(i) == depth) depth_c++;
+        }
+        if(depth_c == 0) break;
+        std::cout << "* " << depth << ": " << depth_c << std::endl;
+    }
+    std::cout << "----" << std::endl;
+}
 
 int main(int argc, char const *argv[]){
     load_be();
     find_all_depths();
     // std::cout << "Depth for brown: " << uint(depths->get(0x835432)) << std::endl;
+    depth_table();
     filter();
+    depth_table();
     // Recipe r = Recipe();
     // r.depth = 255;
     // std::cout << "Gray in 7b3e3c? " << (r.has_color_in_recipe(0x7b3e3c, base_colors[2]) ? "Y" : "n") << std::endl;
@@ -921,8 +941,8 @@ int main(int argc, char const *argv[]){
     }
     std::cout << "Filtered out " << (exists_c - filtered_c) << " recipes." << std::endl;
     
-    recipe_examples();
     save_be();
+    recipe_examples();
     
     return 0;
 }
@@ -1076,4 +1096,109 @@ Color not found: 245b78
 Saving...
 Saved.
 
+
+(Before filtering) (Depth: Number of recipes with that depth):
+* 1: 16
+* 2: 120
+* 3: 1920
+* 4: 30606
+* 5: 449760
+* 6: 2656378
+* 7: 1401502
+* 8: 157177
+* 9: 21106
+* 10: 7293
+* 11: 3286
+* 12: 1508
+* 13: 720
+* 14: 381
+* 15: 183
+* 16: 77
+* 17: 46
+* 18: 23
+* 19: 5
+* 20: 2
+----
+(After filtering) (Depth: Number of recipes with that depth):
+* 1: 16
+* 2: 120
+* 3: 1920
+* 4: 30606
+* 5: 449760
+* 6: 332449
+* 7: 826927
+* 8: 937443
+* 9: 493303
+* 10: 412621
+* 11: 322120
+* 12: 242685
+* 13: 183872
+* 14: 142387
+* 15: 109884
+* 16: 81199
+* 17: 57509
+* 18: 39940
+* 19: 26273
+* 20: 16721
+* 21: 10337
+* 22: 6319
+* 23: 3645
+* 24: 2082
+* 25: 1081
+* 26: 508
+* 27: 219
+* 28: 93
+* 29: 45
+* 30: 21
+* 31: 4
+----
+Made 5912210 changes.
+Changed 3882499 recipes.
+Filtered out 3111325 recipes.
+Saving...
+Saved.
+
+[...]
+
+Wooded Badlands: 55809e
+Oh no! Looks like we somehow removed more steps than allowed. What fun.
+According to database:
+* Color: 385294
+* Recipe: ac
+* Depth: 9
+* Filter depth: 2
+* Changes: 1Recipe from c:
+  Dye: black   
+    Color: 2a375a
+    Recipe: f3
+    Depth: 8
+    Filter depth: 0
+    Changes: 1
+  Dye: blue    
+    Color: 333d82
+    Recipe: ac
+    Depth: 9
+    Filter depth: 0
+    Changes: 1
+  Dye: blue    
+    Color: 374096
+    Recipe: ec
+    Depth: 10
+    Filter depth: 0
+    Changes: 1
+  Dye: pink    
+    Color: 9565a0
+    Recipe: af
+    Depth: 11
+    Filter depth: 0
+    Changes: 1
+  Dye: cyan    
+    Color: 55809e
+    Recipe: ea
+    Depth: 12
+    Filter depth: 0
+    Changes: 3
+Start color: 5603486
+
+Well, the recipe worked until it found a filter depth 0 color looking at uhhh well filter depth 1 or more (I didn't log the value XD) color.
 */
