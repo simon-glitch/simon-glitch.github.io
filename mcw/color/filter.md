@@ -35,3 +35,4 @@ So a mixer is defined by its totals (TR,TG,TB,and TM). Actually I should clarify
 * Or maybe it would be simpler to just draw a box around it. So CNR = min(C_max.R, C_min.R); CNG = min(C_max.G, C_min.G); CNB = min(C_max.B, C_min.B); CXR = max(C_max.R + alpha_max, C_min.R + alpha_min); CXG = max(C_max.G + alpha_max, C_min.G + alpha_min); CXB = max(C_max.B + alpha_max, C_min.B + alpha_min). Round CNR, CNG, and CNB down. Round CXR, CXG, and CXB up. Then you just check the values within that bounding box.
 
 
+

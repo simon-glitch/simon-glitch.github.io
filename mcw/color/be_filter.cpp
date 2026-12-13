@@ -757,7 +757,7 @@ void filter_one(uint a, uchar max_filter_depth, bool can_make_depth_worse){
                 if(!can_make_depth_worse && depth >= replaced_depth) continue;
                 if(
                     filter_depth < best_filter_depth ||
-                    (filter_depth == best_filter_depth && depth == best_depth)
+                    (filter_depth == best_filter_depth && depth < best_depth)
                 ){
                     best_c = c;
                     best_dye = dye_b;
@@ -1200,5 +1200,5 @@ According to database:
     Changes: 3
 Start color: 5603486
 
-Well, the recipe worked until it found a filter depth 0 color looking at uhhh well filter depth 1 or more (I didn't log the value XD) color.
+Well, the recipe worked until it found a filter depth 0 color looking at a filter depth 2 color.
 */
